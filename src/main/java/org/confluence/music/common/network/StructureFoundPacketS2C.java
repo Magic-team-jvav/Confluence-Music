@@ -14,6 +14,7 @@ public record StructureFoundPacketS2C(byte data) implements IPortPacket.S2C {
     public static final byte NOT_FOUND = 0;
     public static final byte DUNGEON_FLOOR_1 = 1;
     public static final byte DUNGEON_FLOOR_2 = 2;
+    public static final byte ANY_UNDERWORLD_STRUCTURE = 3;
     public static final ResourceLocation ID = ConfluenceMusic.asResource("structure_found");
     public static final PortStreamCodec<ByteBuf, StructureFoundPacketS2C> STREAM_CODEC =
             PortByteBufCodecs.BYTE.map(StructureFoundPacketS2C::new, StructureFoundPacketS2C::data);

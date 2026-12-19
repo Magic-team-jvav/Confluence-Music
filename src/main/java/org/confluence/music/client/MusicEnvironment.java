@@ -67,8 +67,8 @@ public final class MusicEnvironment {
     private @Nullable ResourceLocation miniBiome;
     /// 正在进行的、带有专属音乐的事件（血月、日食、入侵、月相事件）。
     private @Nullable MusicSelection eventMusic;
-    /// 由 {@link StructureFoundPacketS2C} 告知的地牢分层音乐。
-    private @Nullable MusicSelection dungeonMusic;
+    /// 由 {@link StructureFoundPacketS2C} 告知的结构内音乐。
+    private @Nullable MusicSelection structureMusic;
     /// 最近一次扫描到的、带有专属音乐的 Boss。
     private @Nullable Entity bossEntity;
     private @Nullable MusicSelection bossMusic;
@@ -112,17 +112,18 @@ public final class MusicEnvironment {
         this.biome = null;
         this.miniBiome = null;
         this.eventMusic = null;
-        this.dungeonMusic = null;
+        this.structureMusic = null;
         this.bossEntity = null;
         this.bossMusic = null;
         this.scanCooldown = 0;
     }
 
-    /// 收到 {@link StructureFoundPacketS2C} 时更新地牢分层音乐。
+    /// 收到 {@link StructureFoundPacketS2C} 时更新结构内音乐。
     public void setStructureFound(byte data) {
-        this.dungeonMusic = switch (data) {
+        this.structureMusic = switch (data) {
             case StructureFoundPacketS2C.DUNGEON_FLOOR_1 -> MusicSelection.DUNGEON_FLOOR_1;
             case StructureFoundPacketS2C.DUNGEON_FLOOR_2 -> MusicSelection.DUNGEON_FLOOR_2;
+            case StructureFoundPacketS2C.ANY_UNDERWORLD_STRUCTURE -> MusicSelection.UNDERWORLD_STRUCTURE;
             default -> null;
         };
     }
@@ -188,8 +189,8 @@ public final class MusicEnvironment {
         return eventMusic;
     }
 
-    public @Nullable MusicSelection dungeonMusic() {
-        return dungeonMusic;
+    public @Nullable MusicSelection structureMusic() {
+        return structureMusic;
     }
 
     public @Nullable MusicSelection bossMusic() {

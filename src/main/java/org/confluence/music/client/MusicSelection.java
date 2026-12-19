@@ -36,6 +36,7 @@ public enum MusicSelection implements StringRepresentable {
     THE_HALLOW_NIGHT,
     UNDERGROUND_HALLOW,
     UNDERWORLD,
+    UNDERWORLD_STRUCTURE,
     DUNGEON_FLOOR_1,
     DUNGEON_FLOOR_2,
     TEMPLE,

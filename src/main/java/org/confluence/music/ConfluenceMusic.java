@@ -1,10 +1,17 @@
 package org.confluence.music;
 
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraftforge.client.ConfigScreenHandler;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -15,13 +22,18 @@ import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.config.ModConfigEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.confluence.lib.util.LibUtils;
+import org.confluence.mod.common.init.ModTabs;
 import org.confluence.mod.common.worldgen.structure.DungeonStructure;
 import org.confluence.mod.mixed.IStructureStart;
+import org.confluence.mod.util.OverworldUtils;
 import org.confluence.music.client.CMClientConfigs;
+import org.confluence.music.client.MonoMusicInjector;
 import org.confluence.music.client.MusicHandler;
 import org.confluence.music.common.CMCommonConfigs;
+import org.confluence.music.common.init.CMItems;
 import org.confluence.music.common.init.CMMusics;
 import org.confluence.music.common.init.CMSoundEvents;
+import org.confluence.music.common.init.CMTracks;
 import org.confluence.music.common.network.StructureFoundPacketS2C;
 import org.mesdag.portlib.client.gui.PortConfigurationScreen;
 import org.mesdag.portlib.event.PortEventHandler;
@@ -43,14 +55,19 @@ public class ConfluenceMusic {
         IEventBus eventBus = context.getModEventBus();
         CMCommonConfigs.register(context);
         if (LibUtils.isPhysicalClient()) {
+            // 每次声音系统（重新）加载后，把按需生成的单声道音频直接注入声音注册表。
+            eventBus.addListener(MonoMusicInjector::onSoundEngineLoad);
             CMClientConfigs.register(context);
             context.registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class, () -> new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> new PortConfigurationScreen(ModList.get().getModContainerById(MODID).orElseThrow(), parent)));
             PortEventHandler.addListener(MusicHandler::registerClientReloadListeners);
             eventBus.addListener(MusicHandler::modConfig$Loading);
             eventBus.addListener(MusicHandler::modConfig$Reloading);
         }
+        CMTracks.RECORD_EVENTS.register(eventBus);
+        CMItems.ITEMS.register(eventBus);
         CMSoundEvents.EVENTS.register(eventBus);
         CMMusics.init();
+        eventBus.addListener(ConfluenceMusic::buildCreativeModeTabContents);
         PortEventHandler.addListener(ConfluenceMusic::registerPayloadHandlers);
         eventBus.addListener(ConfluenceMusic::modConfig$Loading);
         eventBus.addListener(ConfluenceMusic::modConfig$Reloading);
@@ -58,6 +75,12 @@ public class ConfluenceMusic {
 
     public static ResourceLocation asResource(String path) {
         return ResourceLocation.fromNamespaceAndPath(MODID, path);
+    }
+
+    private static void buildCreativeModeTabContents(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTab() == ModTabs.MISC.get()) {
+            CMItems.ITEMS.getEntries().forEach(item -> event.accept(item::get));
+        }
     }
 
     private static void registerPayloadHandlers(PortRegisterPayloadHandlersEvent event) {
@@ -83,12 +106,35 @@ public class ConfluenceMusic {
         public static void playerTick(TickEvent.PlayerTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
             if (!(event.player instanceof ServerPlayer player)) return;
-            if (player.level().getGameTime() % CMCommonConfigs.checkInterval != 0) return;
+            ServerLevel level = player.serverLevel();
+            if (level.getGameTime() % CMCommonConfigs.checkInterval != 0) return;
+            ChunkPos chunkPos = player.chunkPosition();
             CompoundTag data = player.getPersistentData();
-            byte b = data.getByte(STRUCTURE_FOUND_KEY);
-            boolean notFound = !DungeonStructure.iterateDungeon(player.serverLevel(), player.chunkPosition(), structureStart -> {
-                IStructureStart start = IStructureStart.of(structureStart);
-                BoundingBox boundingBox = start.confluence$cachedBoundingBox();
+            byte last = data.getByte(STRUCTURE_FOUND_KEY);
+
+            if (OverworldUtils.inUnderworld(level.dimension(), player.getY())) {
+                if (level.getChunk(chunkPos.x, chunkPos.z, ChunkStatus.STRUCTURE_REFERENCES, true).getAllReferences().entrySet()
+                        .stream().anyMatch(entry -> {
+                            LongIterator iterator = entry.getValue().longIterator();
+                            while (iterator.hasNext()) {
+                                long packed = iterator.nextLong();
+                                SectionPos sectionPos = SectionPos.of(ChunkPos.getX(packed), level.getMinSection(), ChunkPos.getZ(packed));
+                                StructureStart structureStart = level.structureManager().getStartForStructure(sectionPos, entry.getKey(), level.getChunk(sectionPos.x(), sectionPos.z(), ChunkStatus.STRUCTURE_STARTS));
+                                if (structureStart != null && structureStart.isValid() && IStructureStart.of(structureStart).confluence$cachedBoundingBox().isInside(player.blockPosition())) {
+                                    return true;
+                                }
+                            }
+                            return false;
+                        })) {
+                    byte found = StructureFoundPacketS2C.ANY_UNDERWORLD_STRUCTURE;
+                    if (found != last) {
+                        PortPacketDistributor.sendToPlayer(player, new StructureFoundPacketS2C(found));
+                        data.putByte(STRUCTURE_FOUND_KEY, found);
+                    }
+                    return;
+                }
+            } else if (DungeonStructure.iterateDungeon(level, chunkPos, structureStart -> {
+                BoundingBox boundingBox = IStructureStart.of(structureStart).confluence$cachedBoundingBox();
                 if (boundingBox.isInside(player.blockPosition())) {
                     byte found = StructureFoundPacketS2C.NOT_FOUND;
                     if (player.getY() <= boundingBox.minY() + DungeonStructure.getUpperBoundsFloor2()) {
@@ -96,15 +142,16 @@ public class ConfluenceMusic {
                     } else if (player.getY() <= boundingBox.minY() + DungeonStructure.getUpperBoundsFloor1()) {
                         found = StructureFoundPacketS2C.DUNGEON_FLOOR_1;
                     }
-                    if (found != b) {
+                    if (found != last) {
                         PortPacketDistributor.sendToPlayer(player, new StructureFoundPacketS2C(found));
                         data.putByte(STRUCTURE_FOUND_KEY, found);
                     }
                     return true;
                 }
                 return false;
-            });
-            if (notFound && b != StructureFoundPacketS2C.NOT_FOUND) {
+            })) return;
+
+            if (last != StructureFoundPacketS2C.NOT_FOUND) {
                 PortPacketDistributor.sendToPlayer(player, new StructureFoundPacketS2C(StructureFoundPacketS2C.NOT_FOUND));
                 data.putByte(STRUCTURE_FOUND_KEY, StructureFoundPacketS2C.NOT_FOUND);
             }

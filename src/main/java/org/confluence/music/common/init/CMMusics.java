@@ -54,6 +54,7 @@ public final class CMMusics {
     public static final CachedLocationMusic THE_HALLOW_NIGHT = register(CMSoundEvents.THE_HALLOW_NIGHT, Type.LOCATION);
     public static final CachedLocationMusic UNDERGROUND_HALLOW = register(CMSoundEvents.UNDERGROUND_HALLOW, Type.LOCATION);
     public static final CachedLocationMusic UNDERWORLD = register(CMSoundEvents.UNDERWORLD, Type.LOCATION);
+    public static final CachedLocationMusic UNDERWORLD_STRUCTURE = register(CMSoundEvents.UNDERWORLD_STRUCTURE, Type.LOCATION);
     public static final CachedLocationMusic TEMPLE = register(CMSoundEvents.TEMPLE, Type.LOCATION);
     public static final CachedLocationMusic AETHER = register(CMSoundEvents.AETHER, Type.LOCATION);
     public static final CachedLocationMusic GRAVEYARD = register(CMSoundEvents.GRAVEYARD, Type.LOCATION);

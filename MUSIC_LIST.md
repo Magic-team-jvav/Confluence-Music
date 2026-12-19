@@ -30,6 +30,7 @@
 | the_hallow_night         | the_hallow_night                                            | none                     |
 | underground_hallow       | underground_hallow                                          | music:underground_hallow |
 | underworld               | underworld                                                  | none                     |
+| underworld_structure     | underworld_structure                                        | none                     |
 | dungeon_floor_1          | dungeon_floor_1                                             | none                     |
 | dungeon_floor_2          | dungeon_floor_2                                             | none                     |
 | temple                   | temple                                                      | both                     |

@@ -179,7 +179,7 @@
     "confluence_music:the_hallow_day"
   ],
   "the_hallow_night": [
-    "confluence_music:overworld_night"
+    "confluence_music:the_hallow_night"
   ],
   "the_twins": [
     "confluence_music:boss_2"
@@ -217,6 +217,9 @@
   ],
   "underworld": [
     "confluence_music:underworld"
+  ],
+  "underworld_structure": [
+    "confluence_music:underworld_structure"
   ],
   "wall_of_flesh": [
     "confluence_music:wall_of_flesh"

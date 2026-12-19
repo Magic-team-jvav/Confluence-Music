@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.sound.PlaySoundEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -37,14 +38,16 @@ public final class MusicHandler {
 
     @SubscribeEvent
     public static void selectMusic(PortSelectMusicEvent event) {
-        Minecraft minecraft = Minecraft.getInstance();
-        @Nullable LocalPlayer player = minecraft.player;
-        if (player == null) {
-            clear(minecraft);
-            return;
+        if (CMClientConfigs.playMusic) {
+            Minecraft minecraft = Minecraft.getInstance();
+            @Nullable LocalPlayer player = minecraft.player;
+            if (player == null) {
+                clear(minecraft);
+                return;
+            }
+            ENVIRONMENT.update(player, minecraft);
+            PLAYER.tick(ENVIRONMENT, event, minecraft);
         }
-        ENVIRONMENT.update(player, minecraft);
-        PLAYER.tick(ENVIRONMENT, event, minecraft);
     }
 
     /// 地牢分层音乐的变更，由 {@link StructureFoundPacketS2C} 触发。
@@ -59,7 +62,17 @@ public final class MusicHandler {
     @SubscribeEvent
     public static void clientTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
-            PLAYER.applyPendingFadeIn(Minecraft.getInstance());
+            if (CMClientConfigs.playMusic) {
+                PLAYER.applyPendingFadeIn(Minecraft.getInstance());
+            }
+        }
+    }
+
+    /// 某张唱片开始播放前触发它的单声道音频按需生成。
+    @SubscribeEvent
+    public static void playSound(PlaySoundEvent event) {
+        if (CMClientConfigs.playMusic) {
+            MonoMusicInjector.onPlaySound(event);
         }
     }
 
@@ -69,7 +82,9 @@ public final class MusicHandler {
     /// 玩家按 F1 隐藏 HUD 时原版根本不会渲染 HUD，这里也就跟着不画。
     @SubscribeEvent
     public static void renderGui(RenderGuiEvent.Post event) {
-        MusicToast.render(event.getGuiGraphics());
+        if (CMClientConfigs.playMusic) {
+            MusicToast.render(event.getGuiGraphics());
+        }
     }
 
     /// 离开世界时清空一切状态。

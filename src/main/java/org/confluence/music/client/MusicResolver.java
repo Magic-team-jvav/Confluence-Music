@@ -33,7 +33,7 @@ import java.util.List;
 public final class MusicResolver {
     private static final List<Rule> RULES = List.of(
             MusicResolver::boss,
-            MusicResolver::dungeon,
+            MusicResolver::structure,
             MusicResolver::creativeMode,
             MusicResolver::dimension
     );
@@ -59,8 +59,8 @@ public final class MusicResolver {
         return env.bossMusic();
     }
 
-    private static @Nullable MusicSelection dungeon(MusicEnvironment env) {
-        return env.dungeonMusic();
+    private static @Nullable MusicSelection structure(MusicEnvironment env) {
+        return env.structureMusic();
     }
 
     /// 创造模式音乐覆盖其他场景，但下界例外（与原实现一致）。

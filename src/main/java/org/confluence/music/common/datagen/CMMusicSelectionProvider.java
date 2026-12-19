@@ -84,6 +84,7 @@ public class CMMusicSelectionProvider extends AbstractRecipeProvider {
                 .add(MusicSelection.LUNAR_EVENTS, CMMusics.THE_TOWERS)
                 .add(MusicSelection.PIRATE_INVASION, CMMusics.PIRATE_INVASION)
                 .add(MusicSelection.UNDERWORLD, CMMusics.UNDERWORLD)
+                .add(MusicSelection.UNDERWORLD_STRUCTURE, CMMusics.UNDERWORLD_STRUCTURE)
                 .add(MusicSelection.MARTIAN_MADNESS, CMMusics.MARTIAN_MADNESS)
                 .add(MusicSelection.GOBLIN_ARMY, CMMusics.GOBLIN_ARMY)
                 .add(MusicSelection.SANDSTORM, CMMusics.SANDSTORM)

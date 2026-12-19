@@ -120,6 +120,11 @@ dependencies {
 
     modImplementation "software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckolib_version}"
     modImplementation "top.theillusivec4.curios:curios-forge:${curios_version}"
+
+    // Patched pure-Java Ogg Vorbis encoder used when generating mono copies of the bundled music.
+    implementation files('libs/jVorbisEnc-0.0.2-patched.jar')
+    additionalRuntimeClasspath files('libs/jVorbisEnc-0.0.2-patched.jar')
+    jarJar files('libs/jVorbisEnc-0.0.2-patched.jar')
 }
 
 tasks.withType(JavaCompile).configureEach {
