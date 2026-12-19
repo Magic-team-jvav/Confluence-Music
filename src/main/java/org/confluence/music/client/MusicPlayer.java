@@ -10,6 +10,7 @@ import net.neoforged.neoforge.client.event.SelectMusicEvent;
 import org.confluence.music.ConfluenceMusic;
 import org.confluence.music.common.init.CMMusics;
 import org.confluence.music.common.init.CMMusics.CachedLocationMusic;
+import org.confluence.music.common.init.CMTracks;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.SOFTDirectChannels;
@@ -41,13 +42,17 @@ import java.util.Map;
 /// 也不会把正在淡出的曲目接回来。另外同一时刻只允许有一轮淡化在走，
 /// 所以处境换成第三首（白天↔夜晚、进地牢……）时也能开始新一轮，不会被上一轮挡住。
 ///
-/// “新处境要放哪一首”是由 [MusicRepository#pick] **随机抽**出来的：处境变化时抽一次、
-/// 一首放完之后再开时再抽一次，抽中的那一首记在 [#picked] 里，整个播放期间都不再变。
-/// 所以“想放的是不是正在放的这一首”这个判断是稳定的，不会每刻重抽而横跳。
+/// “新处境要放哪一首”由 [MusicRepository#peek] 按列表顺序轮换给出：处境变化时查看下一首、
+/// 一首放完之后再开时再查看下一首。选中的曲目记在 [#picked] 里，整个播放期间都不再变，
+/// 所以“想放的是不是正在放的这一首”这个判断是稳定的，不会每刻变化而横跳。
+/// 真正开始播放时才调用 [MusicRepository#advance] 推进游标，所以临时切到别的处境再回来不会跳曲。
 /// 新处境配的正好还是正在放的这一首（血月与陨石都用 `eerie` 这类）时不折腾，只更新记录。
 ///
 /// 没有新曲目可放（处境变了但没配曲目、或者离开世界）时，就是淡出之后停在静音上，
 /// 要不要连原版音乐一起压住由 [CMClientConfigs#denyVanillaMusic] 决定。
+///
+/// 附近有唱片机在放唱片时，背景音乐会被直接停掉（包括正在淡出的旧曲），唱片放完后才按正常
+/// 间隔重新选曲；唱片机是否算“附近”沿用声音引擎的可听距离。
 ///
 /// ## 为什么需要它
 /// 原版 `MusicManager` 在拿到一首与当前曲目不同的 [net.minecraft.sounds.Music] 时会
@@ -108,7 +113,7 @@ public final class MusicPlayer {
     private int waitTicks = CMClientConfigs.INITIAL_WAIT;
     /// 正在播放的这一首对应的音乐种类，用来识别“处境变了”。
     private @Nullable MusicSelection lastSelection;
-    /// 当前处境下**随机抽中**的那一首；抽中之后就记着，直到处境变了或者这一首放完。
+    /// 当前处境下轮换到的这一首；选定之后就记着，直到处境变了或者这一首放完。
     private @Nullable CachedLocationMusic picked;
     /// [#picked] 属于哪个音乐种类。
     private @Nullable MusicSelection pickedSelection;
@@ -116,11 +121,16 @@ public final class MusicPlayer {
     /// 每客户端刻推进一次播放状态。
     public void tick(MusicEnvironment env, SelectMusicEvent event, Minecraft minecraft) {
         tickFadingOut(minecraft); // 旧声道的淡出每刻都要推进，不管本刻走的是哪个分支
+        if (MonoMusicInjector.isRecordPlaying(minecraft)) {
+            // 唱片机在附近放唱片：背景音乐让位，唱片停下后再按正常流程接回来
+            yieldToRecord(minecraft, event);
+            return;
+        }
 
         @Nullable MusicSelection selection = MusicResolver.resolve(env);
-        if (selection != pickedSelection) { // 处境变了：从新处境的曲目里重新随机抽一首
+        if (selection != pickedSelection) { // 处境变了：查看新处境的下一首，但先不推进轮换
             pickedSelection = selection;
-            picked = selection == null ? null : MusicRepository.pick(minecraft.player.getRandom(), selection);
+            picked = MusicRepository.peek(selection);
         }
         @Nullable CachedLocationMusic desired = picked;
         @Nullable SoundInstance playing = event.getPlayingMusic();
@@ -138,7 +148,9 @@ public final class MusicPlayer {
         if (isPlaying(minecraft, playing)) {
             if (selection != lastSelection) {
                 if (sameTrack(desired, playing)) {
-                    // 处境变了，但新处境放的还是这一首：只更新记录，音量淡回去
+                    // 处境变了，但新处境轮到的还是正在放的这一首：
+                    // 把它算作这个处境这一次的曲目，游标推进到下一首，只更新记录、音量淡回去。
+                    MusicRepository.advance(selection, desired);
                     pendingSelection = null;
                     lastSelection = selection;
                     waitTicks = CMClientConfigs.nextSongDelay;
@@ -190,8 +202,8 @@ public final class MusicPlayer {
             suppressVanillaMusic(event); // 等待期间也别让原版音乐插进来
             return;
         }
-        // 上一首已经放完了：同一次处境里再开一首就是重新随机抽一首
-        desired = MusicRepository.pick(minecraft.player.getRandom(), selection);
+        // 上一首已经放完了：同一次处境里接着轮换到下一首
+        desired = MusicRepository.peek(selection);
         picked = desired;
         commit(event, selection, desired);
     }
@@ -210,6 +222,7 @@ public final class MusicPlayer {
         lastSelection = null;
         picked = null;
         pickedSelection = null;
+        MusicRepository.resetRotation();
         waitTicks = CMClientConfigs.INITIAL_WAIT;
     }
 
@@ -246,6 +259,38 @@ public final class MusicPlayer {
             return true;
         }
         return false;
+    }
+
+    /// 唱片机正在附近播放时停掉背景音乐。
+    ///
+    /// 本模组和原版的背景音乐直接停掉；别的模组自己播放的音乐不算“背景音乐”，这里只把它从
+    /// `MusicManager.currentMusic` 上摘下来，避免随后 `event.setMusic(null)` 让原版替它停掉。
+    private void yieldToRecord(Minecraft minecraft, SelectMusicEvent event) {
+        @Nullable SoundInstance current = minecraft.getMusicManager().currentMusic;
+        if (current != null) {
+            String namespace = current.getLocation().getNamespace();
+            boolean ownOrVanilla = ConfluenceMusic.MODID.equals(namespace)
+                    || ResourceLocation.DEFAULT_NAMESPACE.equals(namespace);
+            if (ownOrVanilla && !containsFading(current)) {
+                minecraft.getSoundManager().stop(current);
+            }
+            minecraft.getMusicManager().currentMusic = null;
+        }
+        if (ownInstance != null && ownInstance != current
+                && !containsFading(ownInstance) && isPlaying(minecraft, ownInstance)) {
+            minecraft.getSoundManager().stop(ownInstance);
+        }
+        for (FadingOut fading : fadingOut) {
+            minecraft.getSoundManager().stop(fading.instance());
+        }
+        fadingOut.clear();
+        resetFade();
+        ownInstance = null;
+        ownTicks = 0;
+        suppressed = false;
+        pendingSelection = null;
+        event.setMusic(null); // 包括原版背景音乐也不要在唱片播放期间选出来
+        waitTicks = CMClientConfigs.nextSongDelay;
     }
 
     /// 别人的音乐在响时把我们的那一份让出去：交给淡出列表，等它放完自然再接回来。
@@ -370,6 +415,7 @@ public final class MusicPlayer {
         resetFade();
         this.committed = track;
         if (track != null) {
+            MusicRepository.advance(selection, track);
             event.setMusic(track);
             fadingIn = true;
             volume = 0.0F;
@@ -439,7 +485,7 @@ public final class MusicPlayer {
         }
         volume = Mth.clamp(volume + CMClientConfigs.lastSongFadeOutStep, 0.0F, 1.0F);
         setVolume(minecraft, playing, volume);
-        if (volume >= 1.0F) {
+        if (volume >= 1.0F && CMClientConfigs.displayMusicTitles) {
             fadingIn = false;
             announce(playing); // 这一首刚好涨满：此刻上一首也正好淡完
         }
@@ -454,7 +500,7 @@ public final class MusicPlayer {
     private static void announce(SoundInstance playing) {
         ResourceLocation location = playing.getLocation();
         if (ConfluenceMusic.MODID.equals(location.getNamespace())) {
-            MusicToast.show(MusicTitles.of(location));
+            MusicToast.show(CMTracks.title(location));
         }
     }
 

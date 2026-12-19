@@ -1,0 +1,8 @@
+{
+  "comparator_output": 1,
+  "description": {
+    "translate": "jukebox_song.confluence_music.brain_of_cthulhu_phase_1"
+  },
+  "length_in_seconds": 90.667,
+  "sound_event": "confluence_music:record_brain_of_cthulhu_phase_1"
+}

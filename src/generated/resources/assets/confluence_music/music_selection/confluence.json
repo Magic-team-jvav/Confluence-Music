@@ -218,6 +218,9 @@
   "underworld": [
     "confluence_music:underworld"
   ],
+  "underworld_structure": [
+    "confluence_music:underworld_structure"
+  ],
   "wall_of_flesh": [
     "confluence_music:wall_of_flesh"
   ],

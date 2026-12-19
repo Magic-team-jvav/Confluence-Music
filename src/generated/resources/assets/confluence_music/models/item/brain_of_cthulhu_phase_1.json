@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "confluence_music:item/brain_of_cthulhu_phase_1"
+  }
+}

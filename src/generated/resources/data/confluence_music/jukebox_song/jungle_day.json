@@ -1,0 +1,8 @@
+{
+  "comparator_output": 1,
+  "description": {
+    "translate": "jukebox_song.confluence_music.jungle_day"
+  },
+  "length_in_seconds": 121.625,
+  "sound_event": "confluence_music:record_jungle_day"
+}

@@ -12,6 +12,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.SelectMusicEvent;
+import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
 import org.confluence.music.ConfluenceMusic;
 import org.confluence.music.common.network.StructureFoundPacketS2C;
 import org.jetbrains.annotations.Nullable;
@@ -25,7 +26,6 @@ import org.jetbrains.annotations.Nullable;
 ///   - 选音乐种类：[MusicResolver]
 ///   - 种类换曲目：[MusicRepository]
 ///   - 换曲过程：[MusicPlayer]
-///
 @EventBusSubscriber(modid = ConfluenceMusic.MODID, value = Dist.CLIENT)
 public final class MusicHandler {
     public static final ResourceLocation CONFLUENCE = ConfluenceMusic.asResource("confluence");
@@ -37,14 +37,16 @@ public final class MusicHandler {
 
     @SubscribeEvent
     public static void selectMusic(SelectMusicEvent event) {
-        Minecraft minecraft = Minecraft.getInstance();
-        @Nullable LocalPlayer player = minecraft.player;
-        if (player == null) {
-            clear(minecraft);
-            return;
+        if (CMClientConfigs.playMusic) {
+            Minecraft minecraft = Minecraft.getInstance();
+            @Nullable LocalPlayer player = minecraft.player;
+            if (player == null) {
+                clear(minecraft);
+                return;
+            }
+            ENVIRONMENT.update(player, minecraft);
+            PLAYER.tick(ENVIRONMENT, event, minecraft);
         }
-        ENVIRONMENT.update(player, minecraft);
-        PLAYER.tick(ENVIRONMENT, event, minecraft);
     }
 
     /// 地牢分层音乐的变更，由 {@link StructureFoundPacketS2C} 触发。
@@ -58,7 +60,17 @@ public final class MusicHandler {
     /// 所以此刻原版已经为刚交出去的曲目建好了声道，见 [MusicPlayer#applyPendingFadeIn]。
     @SubscribeEvent
     public static void clientTick$Post(ClientTickEvent.Post event) {
-        PLAYER.applyPendingFadeIn(Minecraft.getInstance());
+        if (CMClientConfigs.playMusic) {
+            PLAYER.applyPendingFadeIn(Minecraft.getInstance());
+        }
+    }
+
+    /// 某张唱片开始播放前触发它的单声道音频按需生成。
+    @SubscribeEvent
+    public static void playSound(PlaySoundEvent event) {
+        if (CMClientConfigs.playMusic) {
+            MonoMusicInjector.onPlaySound(event);
+        }
     }
 
     /// 画“正在播放”提示条，见 [MusicToast]。
@@ -66,8 +78,10 @@ public final class MusicHandler {
     /// 这个事件在主事件总线上，排在原版 HUD 之后，所以提示条压在 HUD 上面；
     /// 玩家按 F1 隐藏 HUD 时原版根本不会渲染 HUD，这里也就跟着不画。
     @SubscribeEvent
-    public static void renderGui(RenderGuiEvent.Post event) {
-        MusicToast.render(event.getGuiGraphics());
+    public static void renderGui$Post(RenderGuiEvent.Post event) {
+        if (CMClientConfigs.playMusic) {
+            MusicToast.render(event.getGuiGraphics());
+        }
     }
 
     /// 离开世界时清空一切状态。

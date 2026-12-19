@@ -1,0 +1,8 @@
+{
+  "comparator_output": 1,
+  "description": {
+    "translate": "jukebox_song.confluence_music.the_crimson"
+  },
+  "length_in_seconds": 167.062,
+  "sound_event": "confluence_music:record_the_crimson"
+}

@@ -1,0 +1,8 @@
+{
+  "comparator_output": 1,
+  "description": {
+    "translate": "jukebox_song.confluence_music.underworld_structure"
+  },
+  "length_in_seconds": 139.325,
+  "sound_event": "confluence_music:record_underworld_structure"
+}
