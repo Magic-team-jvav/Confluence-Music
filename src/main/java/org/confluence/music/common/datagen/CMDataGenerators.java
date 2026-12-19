@@ -7,13 +7,11 @@ import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import org.confluence.music.ConfluenceMusic;
 import org.confluence.music.common.init.CMJukeboxSongs;
 
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 @EventBusSubscriber(modid = ConfluenceMusic.MODID)
@@ -23,6 +21,7 @@ public final class CMDataGenerators {
 
     @SubscribeEvent
     public static void gatherData(GatherDataEvent event) {
+        event.createDatapackRegistryObjects(DATA_BUILDER);
         DataGenerator generator = event.getGenerator();
         PackOutput output = generator.getPackOutput();
         ExistingFileHelper helper = event.getExistingFileHelper();
@@ -35,6 +34,6 @@ public final class CMDataGenerators {
         generator.addProvider(client, new CMMusicSelectionProvider(output, lookup));
 
         boolean server = event.includeServer();
-        generator.addProvider(server, new DatapackBuiltinEntriesProvider(output, lookup, DATA_BUILDER, Set.of(ConfluenceMusic.MODID)));
+        generator.addProvider(server, new CMItemTagsProvider(output, lookup, helper));
     }
 }

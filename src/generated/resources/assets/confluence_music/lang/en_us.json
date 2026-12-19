@@ -13,6 +13,8 @@
   "confluence_music.configuration.musicType.tooltip": "Used to determine the playlist",
   "confluence_music.configuration.nextSongDelay": "Next Song Delay",
   "confluence_music.configuration.nextSongDelay.tooltip": "Ticks to wait after a song ends before the next one starts.",
+  "confluence_music.configuration.playMusic": "Play Music",
+  "confluence_music.configuration.playMusic.tooltip": "Play music when turn on.",
   "confluence_music.configuration.title": "Confluence: Otherworld Music Configs",
   "item.confluence_music.alt_overworld_night": "Music Disc",
   "item.confluence_music.alt_overworld_night_2": "Music Disc",

@@ -13,6 +13,8 @@
   "confluence_music.configuration.musicType.tooltip": "用于决定歌单",
   "confluence_music.configuration.nextSongDelay": "下一首歌的间隔",
   "confluence_music.configuration.nextSongDelay.tooltip": "一首放完之后等待多少刻才开始下一首",
+  "confluence_music.configuration.playMusic": "音乐总开关",
+  "confluence_music.configuration.playMusic.tooltip": "打开时播放音乐",
   "confluence_music.configuration.title": "汇流来世音乐配置",
   "item.confluence_music.alt_overworld_night": "音乐唱片",
   "item.confluence_music.alt_overworld_night_2": "音乐唱片",
