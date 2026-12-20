@@ -16,9 +16,7 @@ public final class CMCommonConfigs {
 
     public static void register(FMLJavaModLoadingContext context) {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
-        CHECK_INTERVAL = builder
-                .comment("The interval, in ticks, for checking which dungeon floor the player is on.", "检查玩家所在地牢分层的间隔，单位：刻。")
-                .defineInRange("checkInterval", 50, 20, 1200);
+        CHECK_INTERVAL = builder.defineInRange("checkInterval", 50, 20, 1200);
         context.registerConfig(ModConfig.Type.COMMON, builder.build());
     }
 }

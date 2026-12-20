@@ -8,9 +8,9 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.RecordItem;
 import net.minecraft.world.level.block.Block;
 import net.minecraftforge.common.data.ExistingFileHelper;
-import net.minecraftforge.registries.RegistryObject;
 import org.confluence.music.ConfluenceMusic;
 import org.confluence.music.common.init.CMItems;
+import org.mesdag.portlib.registries.PortDeferredItem;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -21,7 +21,7 @@ public final class CMItemTagsProvider extends ItemTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
-        for (RegistryObject<RecordItem> record : CMItems.RECORDS.values()) {
+        for (PortDeferredItem<RecordItem> record : CMItems.RECORDS.values()) {
             tag(ItemTags.MUSIC_DISCS).add(record.get());
             tag(ItemTags.CREEPER_DROP_MUSIC_DISCS).add(record.get());
         }

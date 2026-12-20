@@ -1,3 +1,5 @@
+import net.neoforged.moddevgradle.legacyforge.tasks.RemapJar
+
 import java.text.SimpleDateFormat
 
 plugins {
@@ -11,7 +13,7 @@ version = mod_version + "+" + minecraft_version + "-${new SimpleDateFormat("yyMM
 group = mod_group_id
 
 base {
-    archivesName = mod_id
+    archivesName = 'ConfluenceMusic-forge'
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -41,7 +43,7 @@ legacyForge {
 
         server {
             server()
-            programArgument '--nogui'
+//            programArgument '--nogui'
             systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
         }
 
@@ -178,9 +180,35 @@ idea {
     }
 }
 
-jar {
-    if (false) {
-        exclude("assets/**")
-        version = version + "-server"
-    }
+// 普通构建（build / assemble）产出包含 assets 的完整包，
+// 同时附带生成不含 assets 的 -server 包。
+// server 包与主包一样需要经过 named -> SRG 的 reobf，否则无法在生产环境加载。
+def serverJar = tasks.register('serverJar', Jar) {
+    group = 'build'
+    description = 'Creates the server-only jar without assets'
+    archiveClassifier = 'server'
+    from sourceSets.main.output
+    from tasks.named('jarJar')
+    exclude('assets/**')
+    // 未 reobf 的中间产物与主 jar 一样放到 devlibs，最终包输出到 libs
+    destinationDirectory.set(layout.buildDirectory.dir('devlibs'))
+    // 不使用增量跳过：产物被外部删除（或 IDE 增量状态过期）时也保证重新生成
+    outputs.upToDateWhen { false }
+}
+
+def reobfServerJar = tasks.register('reobfServerJar', RemapJar) {
+    input.set(serverJar.flatMap { it.archiveFile })
+    destinationDirectory.set(layout.buildDirectory.dir('libs'))
+    archiveBaseName.set(serverJar.flatMap { it.archiveBaseName })
+    archiveVersion.set(serverJar.flatMap { it.archiveVersion })
+    archiveClassifier.set(serverJar.flatMap { it.archiveClassifier })
+    archiveAppendix.set(serverJar.flatMap { it.archiveAppendix })
+    libraries.from sourceSets.main.compileClasspath
+    obfuscation.configureNamedToSrgOperation(remapOperation)
+    // 同上：server 包每次 build/assemble 都重新产出，避免 UP-TO-DATE 误判
+    outputs.upToDateWhen { false }
+}
+
+tasks.named('assemble') {
+    dependsOn reobfServerJar
 }
